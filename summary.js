@@ -41,7 +41,7 @@ function rows(report, refDir, runDir, shifts) {
       url: p.url,
       viewport: p.viewportLabel,
       status,
-      mismatch: `${raw.toFixed(4)}%`,
+      mismatch: `${raw.toFixed(6)}%`,
       threshold: `${p.misMatchThreshold}%`,
       size: dim.width || dim.height ? `${dim.width >= 0 ? '+' : ''}${dim.width} x ${dim.height >= 0 ? '+' : ''}${dim.height} px` : '0',
       reference: refTime,

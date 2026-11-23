@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 
 const FILE = path.join(__dirname, 'reports', 'settings.json');
-const DEFAULTS = { keepTestImages: 10, captureLimit: 4, parallelViewports: 1, pageLoad: 'load', captureMode: 'stitched', misMatchThreshold: 0.01 };
+const DEFAULTS = { keepTestImages: 10, captureLimit: 4, parallelViewports: 1, pageLoad: 'load', captureMode: 'stitched', misMatchThreshold: 0.0001 };
 const KEEP_OPTIONS = [3, 5, 10, 20, 50, 0];
 const CAPTURE_OPTIONS = [1, 2, 3, 4, 6, 8, 10, 12];
 const PARALLEL_OPTIONS = [1, 2, 3, 4];
@@ -21,7 +21,7 @@ function load() {
 }
 
 function inRange(k, v) {
-  return typeof v === 'number' && Number.isFinite(v) && v >= RANGES[k][0] && v <= RANGES[k][1] && Math.abs(Math.round(v * 100) - v * 100) < 1e-6;
+  return typeof v === 'number' && Number.isFinite(v) && v >= RANGES[k][0] && v <= RANGES[k][1] && Math.abs(Math.round(v * 1e6) - v * 1e6) < 1e-6;
 }
 
 function validate(patch) {

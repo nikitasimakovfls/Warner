@@ -40,7 +40,7 @@ const components = [
   { label: 'Global_Header_Comfort', path: '/hotels/comfort', selector: HEADER },
   { label: 'Global_Header_Hotel_Warner', path: '/hotels/alvaston-hall-hotel', selector: HEADER },
   { label: 'Global_Header_Hotel_Reserve', path: '/hotels/thoresby-hall-hotel/the-blue-room', selector: HEADER },
-  { label: 'Global_Footer', path: '/hotels', selector: FOOTER, hideSelectors: [HEADER] }
+  { label: 'Global_Footer', path: '/hotels', selector: FOOTER, removeSelectors: [HEADER, PROMO] }
 ];
 
 const pages = [
@@ -117,7 +117,8 @@ module.exports = {
     errorColor: { red: 255, green: 0, blue: 255 },
     errorType: 'movement',
     transparency: 0.3,
-    largeImageThreshold: 1200,
+    largeImageThreshold: 0,
+    ignoreAntialiasing: true,
     useCrossOrigin: false,
     outputDiff: true,
     usePreciseMatching: true

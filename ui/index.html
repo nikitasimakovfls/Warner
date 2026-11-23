@@ -220,8 +220,8 @@ td .ln + .ln { margin-top: 4px; }
     <div class="grp">Comparison</div>
     <div class="row">
       <label for="s-threshold">Mismatch threshold, %</label>
-      <input id="s-threshold" type="number" min="0" max="100" step="0.01">
-      <div class="d">misMatchThreshold for every scenario: a test passes while the share of differing pixels is at or below this value. 0 to 100, two decimals. Applies to the next test run; references are not changed.</div>
+      <input id="s-threshold" type="number" min="0" max="100" step="0.0001">
+      <div class="d">misMatchThreshold for every scenario: a test passes while the share of differing pixels is at or below this value. 0 to 100, up to six decimals. Applies to the next test run; references are not changed.</div>
     </div>
     <div class="grp">Storage</div>
     <div class="row">
@@ -537,7 +537,7 @@ async function openSettings() {
 async function saveSettings() {
   const thr = Number($('s-threshold').value);
   const [tmin, tmax] = cfg.ranges.misMatchThreshold;
-  if ($('s-threshold').value === '' || !Number.isFinite(thr) || thr < tmin || thr > tmax || Math.abs(Math.round(thr * 100) - thr * 100) >= 1e-6) { $('s-err').textContent = `Mismatch threshold: ${tmin} to ${tmax}, up to two decimals`; return; }
+  if ($('s-threshold').value === '' || !Number.isFinite(thr) || thr < tmin || thr > tmax || Math.abs(Math.round(thr * 1e6) - thr * 1e6) >= 1e-6) { $('s-err').textContent = `Mismatch threshold: ${tmin} to ${tmax}, up to six decimals`; return; }
   const patch = { misMatchThreshold: thr, captureLimit: Number($('s-capture').value), parallelViewports: Number($('s-parallel').value), keepTestImages: Number($('s-keep').value), pageLoad: $('s-pageload').value, captureMode: $('s-capture-mode').value };
   const n = patch.keepTestImages, prev = cfg.keepTestImages;
   if (n !== prev && n && (!prev || n < prev) && !confirm(`Delete screenshots of test runs older than the last ${n} for every environment and viewport? Reports and logs are kept.`)) return;
