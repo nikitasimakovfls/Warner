@@ -64,6 +64,50 @@ npm run approve prod
 2. `test` — after the release
 3. `approve` — if the changes are expected
 
+## Smoke tests
+
+Functional checks of the core site features with explicit PASS / FAIL results, independent of the screenshot references. Separate runner: `smoke.js`; checks: `smoke.checks.js`.
+
+```
+npm run smoke <prep|prod> [desktop|tablet|mobile|type:WxH] [filter]
+npm run smoke prep mobile
+npm run smoke prod desktop "SM-0[45]"
+```
+
+Filter is a regular expression matched against the check ID and title. Viewports are the same presets as the visual tests; tablet and mobile use touch emulation and an Android user agent.
+
+| ID | Check | Layout |
+|---|---|---|
+| SM-01 | Home page loads: status 200, header, footer, search bar, no broken images, no page errors from the site | all |
+| SM-02 | Header menu: every dropdown opens on hover, one link per dropdown, `/book` and `/help/contact-us` return 200 | desktop |
+| SM-03 | Burger menu: top level, Find a break / Contact us / Pay balance / Sign in, HOTELS sub-level, Close | compact |
+| SM-04 | Search bar: Alvaston Hall + month opens the hotel breaks list for that hotel and month | all |
+| SM-05 | Search bar: any hotel + month opens `/search` with hotels and breaks | all |
+| SM-06 | Filters sidebar: lists visible, Show more, hotel filter updates results, Sort by, Clear all | desktop |
+| SM-07 | Filters & sorting panel: lists visible, Show more, hotel filter + Apply updates results | compact |
+| SM-08 | Break card: length of stay updates price and departure, Show entertainment, image carousel | all |
+| SM-09 | Continue to rooms: booking engine host, arrival / departure / adults, room list, lowest room price equals the card price | all |
+| SM-10 | Hotel pages (Thoresby Hall, Alvaston Hall, Corton): h1, hotel nav pages return 200, breaks list, FAQ opens | all |
+
+Layout follows the width: `compact` below 1024 px (burger menu, Filters & sorting panel), `desktop` from 1024 px. Checks for the other layout are reported as `SKIP`. The search bar steps adapt to the widget shown at the width (mobile, tablet and desktop variants).
+
+SM-09 stops at the booking engine room list; nothing is booked. Booking engine host: `book-stg.warnerhotels.co.uk` for prep, `book.warnerhotels.co.uk` for prod. SM-04, SM-08 and SM-09 search the month two months ahead of the current one.
+
+| Status | Meaning |
+|---|---|
+| `PASS` | All assertions of the check passed |
+| `FAIL` | An assertion failed or an expected state did not appear within 20 s; a screenshot is saved |
+| `ERROR` | The check crashed or exceeded 180 s; a screenshot is saved |
+| `SKIP` | The check does not apply to the layout |
+
+The exit code is 1 when any check is `FAIL` or `ERROR`.
+
+| Item | Path |
+|---|---|
+| Report | `reports\smoke\<env>\<type>\<WxH>\<run>\report.json`, `summary.txt` |
+| Failure screenshots | `reports\smoke\<env>\<type>\<WxH>\<run>\<ID>.png` |
+| Run history | `reports\smoke\history.jsonl` |
+
 ## Shift detection
 
 After every `test` run, each failed scenario is re-checked row by row (`shift.js`). Pixel rows of the reference and test screenshots are aligned with a diff algorithm, so a block that only moved up or down no longer marks everything below it as changed.
@@ -93,6 +137,7 @@ After every `test` run, each failed scenario is re-checked row by row (`shift.js
 | Page list (promo banner, header and footer hidden) | `backstop.config.js` → `pages` |
 | Environment URLs | `environments.js` |
 | Viewport presets | `viewports.js` |
+| Smoke checks | `smoke.checks.js` |
 | Custom viewports | `reports\viewports.json` (managed from the UI) |
 
 ## Timing

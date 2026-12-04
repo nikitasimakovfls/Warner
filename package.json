@@ -8,6 +8,7 @@
     "approve": "node run.js approve",
     "report": "node run.js report",
     "summary": "node run.js summary",
+    "smoke": "node smoke.js",
     "ui": "node ui-server.js",
     "timing": "node timing.js",
     "imgstate": "node imgstate.js"
