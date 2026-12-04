@@ -121,6 +121,11 @@ td a { color: var(--accent); text-decoration: none; margin-right: 8px; }
 .star.on { color: #e0a800; opacity: 1; }
 .star:disabled { cursor: wait; }
 tr.marked td:last-child { box-shadow: inset -3px 0 0 #e0a800; }
+.note { width: 100%; box-sizing: border-box; padding: 3px 6px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--text); font: inherit; font-size: 12px; text-overflow: ellipsis; }
+.note:hover { border-color: var(--border); }
+.note:focus { outline: none; border-color: var(--accent); background: var(--bg); }
+.note.err { border-color: #d64545; }
+.note::placeholder { color: var(--muted); opacity: .5; }
 td .gone { color: var(--muted); opacity: .6; margin-right: 8px; cursor: help; }
 .pager { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
 .pager:empty { display: none; }
@@ -227,7 +232,7 @@ td .ln + .ln { margin-top: 4px; }
     <div class="row">
       <label for="s-keep">Keep images of last N runs</label>
       <select id="s-keep"></select>
-      <div class="d">Older test runs lose screenshots and html report. txt, md, log and report.json are kept.</div>
+      <div class="d">Older test runs lose screenshots and html report. Test runs whose references were all re-captured lose them regardless of this setting. txt, md, log and report.json are kept.</div>
     </div>
   </div>
   <div class="sf">
@@ -469,8 +474,8 @@ function itemCells(row, it) {
     const hard = r.failed.filter(f => f.kind !== 'shift').length;
     const soft = r.failed.length - hard;
     const res = `<span class="${hard ? 'failc' : soft ? 'shiftc' : 'okc'}">${r.total - r.failed.length}/${r.total}</span>`;
-    const html = r.images === false ? '<span class="gone" title="images removed">html</span>'
-      : r.refs === 0 ? `<span class="gone" title="${r.replaced ? 'references replaced' : 'references removed'}">html</span>`
+    const html = r.refs === 0 ? `<span class="gone" title="${r.replaced ? 'references replaced' : 'references removed'}">html</span>`
+      : r.images === false ? '<span class="gone" title="images removed">html</span>'
       : r.refs < r.total ? `<a href="${r.html}" target="_blank" title="references: ${r.refs}/${r.total}${r.replaced ? ` | replaced: ${r.replaced}` : ''}">html</a>`
       : `<a href="${r.html}" target="_blank">html</a>`;
     const apr = r.approvable ? `<button class="link apr" data-vp="${esc(it.viewport)}" data-run="${esc(r.id)}" data-labels="${esc(r.failed.map(f => f.label).join('\n'))}" data-kinds="${esc(r.failed.map(f => f.kind === 'shift' ? 'SHIFT' : 'FAILED').join('\n'))}" ${state.running ? 'disabled' : ''}>approve</button>` : '';
@@ -558,7 +563,10 @@ function initSettings() {
   $('settings').addEventListener('click', e => { if (e.target === $('settings')) $('settings').close(); });
 }
 
+let runsPending = false;
 async function loadRuns() {
+  if (document.activeElement && document.activeElement.classList.contains('note')) { runsPending = true; return; }
+  runsPending = false;
   let r;
   try {
     const res = await fetch(`/api/runs?target=${env}&page=${runsPage[env] || 1}&size=${runsSize}&types=${[...runTypes].join(',')}`);
@@ -570,7 +578,7 @@ async function loadRuns() {
   renderPager(r);
   const rows = r.rows || [];
   if (!rows.length) { $('runs').innerHTML = '<div class="empty">No runs</div>'; return; }
-  $('runs').innerHTML = `<table><colgroup><col style="width:17%"><col style="width:19%"><col style="width:10%"><col style="width:20%"><col style="width:11%"><col style="width:23%"><col style="width:36px"></colgroup><thead><tr><th>Run</th><th>Viewport</th><th>Duration</th><th>Scenarios</th><th>Status</th><th>Report</th><th class="mk" title="Marked">&#9733;</th></tr></thead><tbody>${
+  $('runs').innerHTML = `<table><colgroup><col style="width:14%"><col style="width:16%"><col style="width:8%"><col style="width:16%"><col style="width:9%"><col style="width:20%"><col style="width:17%"><col style="width:36px"></colgroup><thead><tr><th>Run</th><th>Viewport</th><th>Duration</th><th>Scenarios</th><th>Status</th><th>Report</th><th>Notes</th><th class="mk" title="Marked">&#9733;</th></tr></thead><tbody>${
     rows.map(row => {
       const cells = row.items.map(it => itemCells(row, it));
       const col = i => cells.map(c => `<div class="ln">${i === 1 ? `<span class="${cls(c[1])}">${c[1]}</span>` : c[i]}</div>`).join('');
@@ -583,9 +591,24 @@ async function loadRuns() {
       const total = starts.length && ends.length === row.items.length ? Math.max(...ends) - Math.min(...starts) : null;
       const durCol = `<div class="ln"><b>${fmtDur(total)}</b></div>${durs.map(d => `<div class="ln">${row.items.length > 1 ? fmtDur(d) : '&nbsp;'}</div>`).join('')}`;
       const star = `<button class="star${row.marked ? ' on' : ''}" data-key="${esc(row.key || '')}" aria-pressed="${row.marked ? 'true' : 'false'}" title="${row.marked ? 'Unmark' : 'Mark'}">${row.marked ? '&#9733;' : '&#9734;'}</button>`;
-      return `<tr class="cmd-${esc(row.command)}${row.marked ? ' marked' : ''}"><td>${fmtTime(row.startedAt)}</td><td>${vps}</td><td>${durCol}</td><td>${pad}${col(0)}</td><td>${pad}${col(1)}</td><td>${pad}${col(2)}</td><td class="mk">${row.key ? star : ''}</td></tr>`;
+      return `<tr class="cmd-${esc(row.command)}${row.marked ? ' marked' : ''}"><td>${fmtTime(row.startedAt)}</td><td>${vps}</td><td>${durCol}</td><td>${pad}${col(0)}</td><td>${pad}${col(1)}</td><td>${pad}${col(2)}</td><td class="nt">${row.key ? `<input class="note" data-key="${esc(row.key)}" data-saved="${esc(row.note || '')}" value="${esc(row.note || '')}" maxlength="500" placeholder="—" title="${esc(row.note || 'Add note')}" spellcheck="false">` : ''}</td><td class="mk">${row.key ? star : ''}</td></tr>`;
     }).join('')
   }</tbody></table>`;
+}
+
+async function saveNote(inp) {
+  const note = inp.value.trim();
+  if (note === inp.dataset.saved) return;
+  inp.disabled = true;
+  try {
+    const res = await fetch('/api/note', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target: env, key: inp.dataset.key, note }) });
+    const r = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(r.error || res.status);
+    inp.value = inp.dataset.saved = r.note;
+    inp.title = r.note || 'Add note';
+    inp.classList.remove('err');
+  } catch (e) { inp.classList.add('err'); inp.title = `Save failed: ${e.message}`; }
+  inp.disabled = false;
 }
 
 async function toggleMark(b) {
@@ -746,6 +769,16 @@ async function init() {
   initApprove();
   initConfirm();
   ['reference', 'test'].forEach(c => $('b-' + c).onclick = () => run(c));
+  $('runs').addEventListener('keydown', e => {
+    if (!e.target.classList.contains('note')) return;
+    if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+    if (e.key === 'Escape') { e.target.value = e.target.dataset.saved; e.target.blur(); }
+  });
+  $('runs').addEventListener('focusout', async e => {
+    if (!e.target.classList.contains('note')) return;
+    await saveNote(e.target);
+    if (runsPending) loadRuns();
+  });
   $('runs').addEventListener('click', e => { const b = e.target.closest('.apr'); if (b) approveRun(b); const s = e.target.closest('.star'); if (s) toggleMark(s); });
   $('b-stop').onclick = () => fetch('/api/stop', { method: 'POST' });
   $('search').oninput = renderList;

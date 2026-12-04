@@ -9,7 +9,8 @@ const history = require('./history');
 const customViewports = require('./custom-viewports');
 const settings = require('./settings');
 const marks = require('./marks');
-const { pruneAll, hasImages, mb } = require('./prune');
+const notes = require('./notes');
+const { pruneAll, hasImages, mb, pruneLine } = require('./prune');
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.UI_PORT || 3210);
@@ -132,6 +133,7 @@ function listRows(target, page, size, types) {
   const pages = Math.max(1, Math.ceil(total / size));
   const cur = Math.min(Math.max(1, page), pages);
   const marked = marks.list(target);
+  const noted = notes.list(target);
   const latest = new Map();
   for (const t of tests.values()) if (!latest.has(t.vp.key) || t.id > latest.get(t.vp.key)) latest.set(t.vp.key, t.id);
   const slice = rows.slice((cur - 1) * size, cur * size).map(row => {
@@ -143,7 +145,7 @@ function listRows(target, page, size, types) {
       return { viewport: it.viewport, exitCode: it.exitCode, stopped: it.stopped, run, log, approvedRun: it.approvedRun || null, scenarios: it.scenarios, startedAt: it.startedAt || null, finishedAt: it.finishedAt || null };
     });
     const scenarios = row.scenarios === null ? (items[0].run ? items[0].run.total : 0) : row.scenarios;
-    return { key: row.key, marked: marked.has(row.key), startedAt: row.startedAt, command: row.command, scenarios, items };
+    return { key: row.key, marked: marked.has(row.key), note: noted.get(row.key) || '', startedAt: row.startedAt, command: row.command, scenarios, items };
   });
   return { rows: slice, total, page: cur, pages, size };
 }
@@ -380,6 +382,14 @@ const server = http.createServer(async (req, res) => {
       broadcast('runs', { target });
       return sendJson(res, 200, { key, marked: !!marked });
     }
+    if (req.method === 'POST' && p === '/api/note') {
+      const { target, key, note } = await readBody(req);
+      if (!ENVIRONMENTS[target] || typeof key !== 'string' || !key || key.length > 200) return sendJson(res, 400, { error: 'bad target or key' });
+      if (note != null && typeof note !== 'string') return sendJson(res, 400, { error: 'bad note' });
+      const saved = notes.set(target, key, note);
+      broadcast('runs', { target });
+      return sendJson(res, 200, { key, note: saved });
+    }
     if (req.method === 'POST' && p === '/api/approve') {
       if (state.running) return sendJson(res, 409, { error: 'run in progress' });
       const { target, viewport, runId, labels: picked } = await readBody(req);
@@ -440,7 +450,7 @@ const server = http.createServer(async (req, res) => {
       let pruned = { runs: 0, bytes: 0 };
       if (saved.keepTestImages !== prev.keepTestImages) {
         pruned = pruneAll(saved.keepTestImages);
-        if (pruned.runs) pushLog(`prune: ${pruned.runs} run(s) | ${mb(pruned.bytes)} | keep: ${saved.keepTestImages}`);
+        if (pruned.runs) pushLog(pruneLine(pruned, saved.keepTestImages));
       }
       const changed = Object.keys(v.clean).filter(k => v.clean[k] !== prev[k]);
       if (changed.length) pushLog(`settings: ${changed.map(k => `${k}=${saved[k]}`).join(' | ')}`);
@@ -458,9 +468,9 @@ const server = http.createServer(async (req, res) => {
       const key = [m[1], ...vp.key.split('/')];
       const runDir = path.join(ROOT, 'backstop_data', 'bitmaps_test', ...key, m[4]);
       const refDir = path.join(ROOT, 'backstop_data', 'bitmaps_reference', ...key);
-      if (fs.existsSync(path.join(runDir, 'report.json')) && !hasImages(runDir)) { res.writeHead(410, { 'Content-Type': MIME['.txt'] }); return res.end('images removed'); }
       const info = fs.existsSync(path.join(runDir, 'report.json')) ? runInfo(m[1], vp, m[4]) : null;
       if (info && !info.refs) { res.writeHead(410, { 'Content-Type': MIME['.txt'] }); return res.end(info.replaced ? 'references replaced' : 'references removed'); }
+      if (info && !info.images) { res.writeHead(410, { 'Content-Type': MIME['.txt'] }); return res.end('images removed'); }
       if (!writeRunHtml(runDir, refDir, new Date(runIdToIso(m[4])).getTime())) return sendJson(res, 404, { error: 'run not found' });
       res.writeHead(302, { Location: `/data/bitmaps_test/${key.join('/')}/${m[4]}/${HTML_DIR}/index.html` });
       return res.end();

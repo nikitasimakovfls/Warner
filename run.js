@@ -2,7 +2,7 @@ const ENVIRONMENTS = require('./environments');
 const { build } = require('./summary');
 const history = require('./history');
 const settings = require('./settings');
-const { pruneTarget, mb } = require('./prune');
+const { pruneTarget, pruneLine } = require('./prune');
 
 const captured = [];
 if (!process.env.UI_RUN) {
@@ -92,6 +92,12 @@ const record = () => {
   });
 };
 
+const prune = () => {
+  const keep = settings.load().keepTestImages;
+  const r = pruneTarget(target, keep, viewport.key);
+  if (r.runs) console.log(pruneLine(r, keep));
+};
+
 let scenariosCount = selectedLabels.length;
 let approvedCount = null;
 let approvedRun = null;
@@ -137,6 +143,7 @@ if (command === 'summary') {
   record();
 } else if (command === 'approve') {
   approve();
+  prune();
   record();
 } else {
   require('backstopjs')(COMMANDS[command], { config, filter })
@@ -148,12 +155,8 @@ if (command === 'summary') {
         console.log(`reference: ${selectedLabels.length - failed.length}/${selectedLabels.length} | viewport: ${viewport.key}`);
         if (failed.length) process.exitCode = 1;
       }
-      if (command === 'test') {
-        writeSummary();
-        const keep = settings.load().keepTestImages;
-        const r = pruneTarget(target, keep, viewport.key);
-        if (r.runs) console.log(`prune: ${r.runs} run(s) | ${mb(r.bytes)} | keep: ${keep}`);
-      }
+      if (command === 'test') writeSummary();
+      if (['reference', 'test'].includes(command)) prune();
       record();
     });
 }

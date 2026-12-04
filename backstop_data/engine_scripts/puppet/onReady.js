@@ -36,6 +36,56 @@ const pad = n => String(n).padStart(2, '0');
 const started = new Date(Date.now() - process.uptime() * 1000);
 const RUN_STAMP = `${started.getFullYear()}${pad(started.getMonth() + 1)}${pad(started.getDate())}-${pad(started.getHours())}${pad(started.getMinutes())}${pad(started.getSeconds())}`;
 
+async function openBurger(page, items) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const opened = await page.evaluate(() => {
+    const btn = document.querySelector('header .pageHeaderButton.nav button');
+    if (!btn || !btn.getBoundingClientRect().width) return false;
+    btn.click();
+    return true;
+  });
+  if (!opened) throw new Error('BURGER: menu button not visible');
+  await page.waitForSelector('#burgerNav.is-open', { timeout: 5000 });
+  for (const text of items) {
+    const pick = await page.evaluate(label => {
+      const visible = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+      document.querySelectorAll('[data-burger-pick]').forEach(el => el.removeAttribute('data-burger-pick'));
+      const btn = Array.from(document.querySelectorAll('#burgerNav .burgerNavTopLevelButton'))
+        .find(b => visible(b) && b.textContent.trim().toUpperCase() === label.toUpperCase());
+      if (!btn) return null;
+      btn.setAttribute('data-burger-pick', '');
+      return { desktop: btn.dataset.desktopTarget || '', mobile: btn.dataset.mobileTarget || '' };
+    }, text);
+    if (!pick) throw new Error(`BURGER: item not found: ${text}`);
+    if (pick.desktop) await page.hover('[data-burger-pick]');
+    else await page.evaluate(() => document.querySelector('[data-burger-pick]').click());
+    const target = pick.desktop || pick.mobile;
+    if (target) {
+      await page.waitForFunction(id => {
+        const el = document.getElementById(id);
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.left < window.innerWidth && r.right > 0;
+      }, { timeout: 5000 }, target);
+    }
+  }
+  await page.addStyleTag({ content: 'html.burgerShot, html.burgerShot body { height: 100vh !important; max-height: 100vh !important; overflow: hidden !important; }' });
+  return page.evaluate(async () => {
+    document.documentElement.classList.add('burgerShot');
+    const nav = document.querySelector('#burgerNav');
+    nav.querySelectorAll('*').forEach(el => { if (el.scrollTop) el.scrollTop = 0; });
+    const imgs = Array.from(nav.querySelectorAll('img'));
+    imgs.forEach(img => { if (img.loading === 'lazy') img.loading = 'eager'; });
+    await Promise.race([
+      Promise.all(imgs.map(img => img.decode().catch(() => {}))),
+      new Promise(r => setTimeout(r, 5000))
+    ]);
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const panel = nav.querySelector('.burgerNavPanel').getBoundingClientRect();
+    return { images: imgs.length, notLoaded: imgs.filter(i => !i.complete || !i.naturalWidth).length, panel: `${Math.round(panel.width)}x${Math.round(panel.height)}` };
+  });
+}
+
 module.exports = async (page, scenario, vp, isReference, browserArg, config) => {
   const t = { start: Date.now() };
   const phases = [];
@@ -182,6 +232,11 @@ module.exports = async (page, scenario, vp, isReference, browserArg, config) => 
     return n;
   });
   mark('paint');
+  if (Array.isArray(scenario.burger)) {
+    const b = await openBurger(page, scenario.burger);
+    mark('burger');
+    console.log(`${scenario.label} | burger | path=${scenario.burger.join('>') || '-'} | panel=${b.panel} | images=${b.images} | notLoaded=${b.notLoaded}`);
+  }
   const imgState = await page.evaluate(() => {
     const vw = window.innerWidth;
     return Array.from(document.images).map(img => {

@@ -31,6 +31,7 @@ const COMMON_REMOVE = [
 const HEADER = 'header.pageHeader';
 const FOOTER = 'footer.pageFooter';
 const PROMO = '.promoBannerBar';
+const BURGER = '#burgerNav .burgerNavPanel';
 
 const components = [
   { label: 'Global_Promo_Banner', path: '/hotels', selector: PROMO },
@@ -40,7 +41,9 @@ const components = [
   { label: 'Global_Header_Comfort', path: '/hotels/comfort', selector: HEADER },
   { label: 'Global_Header_Hotel_Warner', path: '/hotels/alvaston-hall-hotel', selector: HEADER },
   { label: 'Global_Header_Hotel_Reserve', path: '/hotels/thoresby-hall-hotel/the-blue-room', selector: HEADER },
-  { label: 'Global_Footer', path: '/hotels', selector: FOOTER, removeSelectors: [HEADER, PROMO] }
+  { label: 'Global_Footer', path: '/hotels', selector: FOOTER, removeSelectors: [HEADER, PROMO] },
+  { label: 'Global_Burger_Menu', path: '/hotels', selector: BURGER, burger: [] },
+  { label: 'Global_Burger_Menu_Hotels', path: '/hotels', selector: BURGER, burger: ['HOTELS'] }
 ];
 
 const pages = [
